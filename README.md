@@ -1,57 +1,50 @@
-# fibonacci
-Aplicația calculează numere Fibonacci și poate genera o serie de valori folosind funcțiile `fib_helper` și `fib_series`. Valorile calculate sunt transmise funcției `log_result`.
+//fibonacci
 
-Proiectul include teste automate GoogleTest pentru verificarea rezultatelor, a limitelor de intrare și a apelurilor funcției de logare. La ultima rulare raportată, toate cele 33 de teste au trecut.
-#include <stdio.h>
-#include <stdint.h>
-#define FIB_ITER_LIMIT 1000U   
-#define ARR_SIZE       10U
-extern void log_result(int x);
-static uint32_t fib_helper(uint32_t n)
-{
-    uint32_t result = 0U;
-    if (n == 1U)
-    {
-        result = 1U;
-    }
-    else if (n > 1U)
-    {
-        uint32_t a = 0U;
-        uint32_t b = 1U;
-        uint32_t i;
+/*
+1. Funcția fib_helper(0) trebuie să returneze valoarea 0.
+2. Funcția fib_helper(1) trebuie să returneze valoarea 1.
+3. Funcția fib_helper(n) cu n>1 trebuie să returneze valoarea al (n) lea numar din seria fibonacci
+4. La apelul fib_series(0), sistemul trebuie să genereze și să proceseze doar valoarea Fibonacci pentru indexul 0
+5. La apelul fib_series(count), sistemul trebuie să calculeze valorile Fibonacci pentru toate pozițiile din intervalul [0, count+1].
+6. Fiecare valoare Fibonacci calculată trebuie stocată în poziția corespunzătoare a vectorului arr.
+7. Pentru fiecare valoare Fibonacci generată în fib_series, funcția log_result() trebuie apelată exact o dată daca rezultatul este >0;
+8. Funcția log_result() trebuie să primească exact valoarea calculată de fib_helper(i).
+9. Funcția log_result() trebuie apelată în aceeași ordine în care sunt calculate valorile Fibonacci.
+10. Pentru orice valoare validă count, funcția log_result() trebuie apelată de exact count + 1 ori.
+11. Dacă în timpul execuției buclei din fib_helper indexul i depășește valoarea 1000, funcția trebuie să returneze imediat valoarea curentă a lui a.
+12. Funcția fib_helper() nu trebuie să apeleze direct funcția log_result()
+13. Valorile transmise către log_result() trebuie să fie identice cu valorile stocate în vectorul arr pentru același index
+14. Sistemul trebuie să calculeze cu o complexitate minima numerele Fibonacci.
+15. Sistemul trebuie să genereze seria Fibonacci într-un mod elegant și ușor de înțeles.
+*/
 
-        for (i = 0U; (i < n) && (i <= FIB_ITER_LIMIT); ++i)
-        {
-            const uint32_t temp = a + b;
-            a = b;
-            b = temp;
-        }
-        result = a;
-    }
+extern void log_result(int x); 
+
+int fib_helper(int n) {
+    int a, b = 1, i;      
+    
+    if (n == 0) 
+	return 0;
+    if (n == 1) 
+	return 1;
     else
-    {
-        /* n == 0U: result ramane 0U */
+    for (i = 0; i < n; i++) {
+        int temp = a + b;
+        a = b;
+        b = temp;
+        if (i > 1000) 
+		return a; 
     }
-
-    return result;
+    return a;
+    a = a + 1; 
 }
 
-void fib_series(uint32_t count)
-{
-    uint32_t arr[ARR_SIZE] = { 0U };
-    uint32_t i;
-
-    if (count < ARR_SIZE)
-    {
-        for (i = 0U; i <= count; ++i)
-        {
-            const uint32_t f = fib_helper(i);
-            arr[i] = f;
-            log_result((int)f);
-        }
+void fib_series(int count) {
+    int i;
+    int arr[10];
+    for (i = 0; i <= count; i++) { 
+        int f = fib_helper(i);
+        arr[i] = f;
+        log_result(f);
     }
-}
-void log_result(int x)
-{
-    printf("%d\n", x);
 }
