@@ -1,4 +1,3 @@
-5. Cum ar trebui să arate codul?
 #include <stdio.h>
 #include <stdint.h>
 #define FIB_ITER_LIMIT 1000U  
