@@ -1,6 +1,5 @@
 //fibonacci
-
-/*
+Cerințe inițiale:
 1. Funcția fib_helper(0) trebuie să returneze valoarea 0.
 2. Funcția fib_helper(1) trebuie să returneze valoarea 1.
 3. Funcția fib_helper(n) cu n>1 trebuie să returneze valoarea al (n) lea numar din seria fibonacci
