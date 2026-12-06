@@ -1,0 +1,316 @@
+#include "pch.h"
+#include <gtest/gtest.h>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string>
+#include <vector>
+
+extern "C" {
+
+#define FIB_ITER_LIMIT 1000U
+#define ARR_SIZE       10U
+
+extern void log_result(int x);
+
+uint32_t g_arr_snapshot[ARR_SIZE];
+
+static uint32_t fib_helper(uint32_t n)
+{
+    uint32_t result = 0U;
+
+    if (n == 1U)
+    {
+        result = 1U;
+    }
+    else if (n > 1U)
+    {
+        uint32_t a = 0U;
+        uint32_t b = 1U;
+        uint32_t i;
+
+        for (i = 0U; (i < n) && (i <= FIB_ITER_LIMIT); ++i)
+        {
+            const uint32_t temp = a + b;
+            a = b;
+            b = temp;
+        }
+        result = a;
+    }
+    else
+    {
+    }
+
+    return result;
+}
+
+void fib_series(uint32_t count)
+{
+    uint32_t arr[ARR_SIZE] = { 0U };
+    uint32_t i;
+
+    if (count < ARR_SIZE)
+    {
+        for (i = 0U; i <= count; ++i)
+        {
+            const uint32_t f = fib_helper(i);
+            arr[i] = f;
+            g_arr_snapshot[i] = arr[i];
+            log_result((int)f);
+        }
+    }
+}
+
+}
+
+static std::vector<int> g_log_calls;
+
+extern "C" void log_result(int x)
+{
+    g_log_calls.push_back(x);
+}
+
+static uint32_t OracleFib(uint32_t n)
+{
+    uint64_t a = 0U;
+    uint64_t b = 1U;
+    const uint32_t steps = (n < 1001U) ? n : 1001U;
+    for (uint32_t k = 0U; k < steps; ++k)
+    {
+        const uint64_t t = (a + b) & 0xFFFFFFFFULL;
+        a = b;
+        b = t;
+    }
+    return static_cast<uint32_t>(a);
+}
+
+class FibTest : public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        g_log_calls.clear();
+        std::memset(g_arr_snapshot, 0, sizeof(g_arr_snapshot));
+    }
+
+    static std::vector<int> DriveSeries(uint32_t count)
+    {
+        g_log_calls.clear();
+        fib_series(count);
+        return g_log_calls;
+    }
+};
+
+TEST_F(FibTest, T01_Helper_N0_ReturnsZero)
+{
+    EXPECT_EQ(0U, fib_helper(0U));
+}
+
+TEST_F(FibTest, T02_Helper_N1_ReturnsOne)
+{
+    EXPECT_EQ(1U, fib_helper(1U));
+}
+
+TEST_F(FibTest, T03_Helper_N2_FirstLoopCase_ReturnsOne)
+{
+    EXPECT_EQ(1U, fib_helper(2U));
+}
+
+TEST_F(FibTest, T04_Helper_N3_ReturnsTwo)
+{
+    EXPECT_EQ(2U, fib_helper(3U));
+}
+
+struct Golden { uint32_t n; uint32_t expected; };
+class HelperGolden : public ::testing::TestWithParam<Golden> {};
+
+TEST_P(HelperGolden, T05_Helper_ValidClass_MatchesKnownValues)
+{
+    EXPECT_EQ(GetParam().expected, fib_helper(GetParam().n));
+}
+
+INSTANTIATE_TEST_CASE_P(ValidClass, HelperGolden,
+    ::testing::Values(Golden{ 5U, 5U }, Golden{ 10U, 55U }, Golden{ 20U, 6765U },
+        Golden{ 30U, 832040U }, Golden{ 40U, 102334155U },
+        Golden{ 45U, 1134903170U }));
+
+TEST_F(FibTest, T06_Helper_N46_UpperPreconditionBoundary)
+{
+    EXPECT_EQ(1836311903U, fib_helper(46U));
+}
+
+TEST_F(FibTest, T07_Helper_N47_JustAbovePrecondition_StillRepresentable)
+{
+    EXPECT_EQ(2971215073U, fib_helper(47U));
+}
+
+TEST_F(FibTest, T08_Helper_N48_BeyondPrecondition_WrapsModulo2p32)
+{
+    EXPECT_EQ(512559680U, fib_helper(48U));
+    EXPECT_EQ(OracleFib(48U), fib_helper(48U));
+}
+
+TEST_F(FibTest, T09_Helper_N1001_LastValueBeforeIterationLimit)
+{
+    EXPECT_EQ(OracleFib(1001U), fib_helper(1001U));
+}
+
+TEST_F(FibTest, T10_Helper_N1002_IterationLimitStopsLoop)
+{
+    EXPECT_EQ(fib_helper(1001U), fib_helper(1002U));
+    EXPECT_EQ(OracleFib(1002U), fib_helper(1002U));
+}
+
+TEST_F(FibTest, T11_Helper_LargeN_ResultSaturatesAtLimit)
+{
+    EXPECT_EQ(fib_helper(1001U), fib_helper(2000U));
+    EXPECT_EQ(fib_helper(1001U), fib_helper((std::numeric_limits<uint32_t>::max)()));
+}
+
+TEST_F(FibTest, T12_Helper_RecurrenceHoldsForWholeValidRange)
+{
+    for (uint32_t n = 2U; n <= 46U; ++n)
+    {
+        EXPECT_EQ(fib_helper(n - 1U) + fib_helper(n - 2U), fib_helper(n)) << "n=" << n;
+    }
+}
+
+TEST_F(FibTest, T13_Helper_MatchesOracleForRange0To1100)
+{
+    for (uint32_t n = 0U; n <= 1100U; ++n)
+    {
+        ASSERT_EQ(OracleFib(n), fib_helper(n)) << "n=" << n;
+    }
+}
+
+TEST_F(FibTest, T14_Helper_NeverCallsLogResult)
+{
+    const uint32_t inputs[] = { 0U, 1U, 2U, 46U, 2000U };
+    for (uint32_t n : inputs)
+    {
+        (void)fib_helper(n);
+    }
+    EXPECT_TRUE(g_log_calls.empty());
+}
+
+TEST_F(FibTest, T15_Series_Count0_LogsOnlyIndexZero)
+{
+    const std::vector<int> calls = DriveSeries(0U);
+    ASSERT_EQ(1U, calls.size());
+    EXPECT_EQ(0, calls[0]);
+}
+
+TEST_F(FibTest, T16_Series_Count1_LogsTwoValues)
+{
+    EXPECT_EQ((std::vector<int>{0, 1}), DriveSeries(1U));
+}
+
+TEST_F(FibTest, T17_Series_Count5_LogsValuesInOrder)
+{
+    EXPECT_EQ((std::vector<int>{0, 1, 1, 2, 3, 5}), DriveSeries(5U));
+}
+
+TEST_F(FibTest, T18_Series_Count9_UpperValidBoundary_FillsWholeArray)
+{
+    EXPECT_EQ((std::vector<int>{0, 1, 1, 2, 3, 5, 8, 13, 21, 34}), DriveSeries(9U));
+}
+
+TEST_F(FibTest, T19_Series_LogCallCountIsCountPlusOne)
+{
+    for (uint32_t count = 0U; count <= 9U; ++count)
+    {
+        EXPECT_EQ(count + 1U, DriveSeries(count).size()) << "count=" << count;
+    }
+}
+
+TEST_F(FibTest, T20_Series_LogArgumentEqualsFibHelperOfIndex_InOrder)
+{
+    for (uint32_t count = 0U; count <= 9U; ++count)
+    {
+        const std::vector<int> calls = DriveSeries(count);
+        ASSERT_EQ(count + 1U, calls.size());
+        for (uint32_t i = 0U; i <= count; ++i)
+        {
+            EXPECT_EQ(static_cast<int>(fib_helper(i)), calls[i]) << "count=" << count << " i=" << i;
+        }
+    }
+}
+
+TEST_F(FibTest, T21_Series_ArrayHoldsValueAtCorrespondingPosition)
+{
+    (void)DriveSeries(4U);
+    const uint32_t expected[ARR_SIZE] = { 0U, 1U, 1U, 2U, 3U, 0U, 0U, 0U, 0U, 0U };
+    for (uint32_t i = 0U; i < ARR_SIZE; ++i)
+    {
+        EXPECT_EQ(expected[i], g_arr_snapshot[i]) << "i=" << i;
+    }
+}
+
+TEST_F(FibTest, T22_Series_LoggedValuesEqualArrayContent)
+{
+    const std::vector<int> calls = DriveSeries(9U);
+    ASSERT_EQ(10U, calls.size());
+    for (uint32_t i = 0U; i < 10U; ++i)
+    {
+        EXPECT_EQ(static_cast<uint32_t>(calls[i]), g_arr_snapshot[i]) << "i=" << i;
+    }
+}
+
+TEST_F(FibTest, T23_Series_Count10_FirstInvalid_NoCallsNoWrites)
+{
+    EXPECT_TRUE(DriveSeries(10U).empty());
+    for (uint32_t i = 0U; i < ARR_SIZE; ++i)
+    {
+        EXPECT_EQ(0U, g_arr_snapshot[i]);
+    }
+}
+
+TEST_F(FibTest, T24_Series_InvalidClass_NoCallsNoWrites)
+{
+    const uint32_t inputs[] = { 11U, 100U, 1000U };
+    for (uint32_t count : inputs)
+    {
+        EXPECT_TRUE(DriveSeries(count).empty()) << "count=" << count;
+    }
+    for (uint32_t i = 0U; i < ARR_SIZE; ++i)
+    {
+        EXPECT_EQ(0U, g_arr_snapshot[i]);
+    }
+}
+
+TEST_F(FibTest, T25_Series_NegativeCountCastToUnsigned_IsRejected)
+{
+    EXPECT_TRUE(DriveSeries(static_cast<uint32_t>(-1)).empty());
+    EXPECT_TRUE(DriveSeries((std::numeric_limits<uint32_t>::max)()).empty());
+}
+
+TEST_F(FibTest, T26_Series_ZeroIsLogged_DocumentsRequirement7vs10Conflict)
+{
+    const std::vector<int> calls = DriveSeries(3U);
+    ASSERT_EQ(4U, calls.size());
+    EXPECT_EQ(0, calls[0]);
+    for (size_t i = 1U; i < calls.size(); ++i)
+    {
+        EXPECT_GT(calls[i], 0) << "i=" << i;
+    }
+}
+
+TEST_F(FibTest, T27_Series_RepeatedCalls_AreIndependent)
+{
+    const std::vector<int> first = DriveSeries(6U);
+    const std::vector<int> second = DriveSeries(6U);
+    EXPECT_EQ(first, second);
+    EXPECT_EQ(7U, second.size());
+}
+
+TEST_F(FibTest, T28_Series_LoggedValuesMatchOracle)
+{
+    for (uint32_t count = 0U; count <= 9U; ++count)
+    {
+        const std::vector<int> calls = DriveSeries(count);
+        for (uint32_t i = 0U; i <= count; ++i)
+        {
+            EXPECT_EQ(static_cast<int>(OracleFib(i)), calls[i]) << "count=" << count << " i=" << i;
+        }
+    }
+}
